@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cold Case: Identifying Human Remains — mtDNA Analysis</title>
+<style>
+  /* ============================================================
+     TEACHER EDIT ZONE: Colors, fonts, layout variables
+  ============================================================ */
+  :root {
+    --bg:          #0a0e17;
+    --surface:     #111827;
+    --surface2:    #1c2740;
+    --border:      #243352;
+    --accent:      #00d4ff;
+    --accent2:     #f59e0b;
+    --danger:      #ef4444;
+    --success:     #22c55e;
+    --text:        #e2e8f0;
+    --muted:       #64748b;
+    --font-head:   'Courier New', monospace;
+    --font-body:   Georgia, serif;
+    --radius:      10px;
+    --glow:        0 0 20px rgba(0,212,255,0.25);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(0,60,90,0.35) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(30,10,60,0.35) 0%, transparent 60%);
+  }
+
+  /* ---- SCANLINE OVERLAY ---- */
+  body::before {
+    content:'';
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px
+    );
+    pointer-events:none; z-index:9999;
+  }
+
+  /* ============================================================
+     PROGRESS BAR
+  ============================================================ */
+  #progress-bar {
+    position: fixed; top: 0; left: 0; width: 100%; z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-head);
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+  .prog-step {
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    transition: all 0.3s;
+  }
+  .prog-step.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: var(--glow);
+  }
+  .prog-step.done {
+    border-color: var(--success);
+    color: var(--success);
+  }
+  .prog-divider { flex:1; height:1px; background: var(--border); }
+
+  /* ============================================================
+     SCREENS
+  ============================================================ */
+  .screen {
+    display: none;
+    min-height: 100vh;
+    padding: 80px 24px 40px;
+    max-width: 900px;
+    margin: 0 auto;
+    animation: fadeIn 0.5s ease;
+  }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+
+  /* ============================================================
+     INTRO SCREEN
+  ============================================================ */
+  #screen-intro { text-align: center; display:flex; flex-direction:column; align-items:center; justify-content:center; padding-top:60px; }
+
+  .case-badge {
+    display: inline-block;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    font-family: var(--font-head);
+    font-size: 11px;
+    letter-spacing: 3px;
+    padding: 5px 16px;
+    border-radius: 4px;
+    margin-bottom: 24px;
+    animation: pulse-red 2s infinite;
+  }
+  @keyframes pulse-red {
+    0%,100% { box-shadow: 0 0 0 rgba(239,68,68,0); }
+    50% { box-shadow: 0 0 14px rgba(239,68,68,0.5); }
+  }
+
+  .main-title {
+    font-family: var(--font-head);
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 8px;
+    color: #fff;
+  }
+  .main-title span { color: var(--accent); }
+
+  .subtitle {
+    font-size: 16px;
+    color: var(--muted);
+    margin-bottom: 36px;
+    font-style: italic;
+  }
+
+  .case-file {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    text-align: left;
+    max-width: 680px;
+    margin-bottom: 36px;
+    box-shadow: var(--glow);
+  }
+  .case-file-header {
+    font-family: var(--font-head);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  .case-file p { line-height: 1.7; color: #cbd5e1; margin-bottom: 10px; }
+  .case-file p:last-child { margin-bottom: 0; }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .detail-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+  }
+  .detail-label { font-family: var(--font-head); font-size: 10px; color: var(--muted); letter-spacing: 2px; }
+  .detail-value { font-size: 14px; color: var(--text); margin-top: 3px; }
+
+  /* ============================================================
+     BUTTONS
+  ============================================================ */
+  .btn {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--font-head);
+    font-size: 13px;
+    letter-spacing: 2px;
+    padding: 13px 28px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+    box-shadow: 0 0 24px rgba(0,212,255,0.4);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 36px rgba(0,212,255,0.6); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-success {
+    background: var(--success);
+    color: #000;
+    font-weight: 700;
+    box-shadow: 0 0 20px rgba(34,197,94,0.3);
+  }
+  .btn-success:hover { transform: translateY(-2px); box-shadow: 0 0 30px rgba(34,197,94,0.5); }
+  .btn-warn {
+    background: var(--accent2);
+    color: #000;
+    font-weight: 700;
+  }
+  .btn-row {
+    display: flex; gap: 12px; flex-wrap: wrap;
+    margin-top: 28px;
+    align-items: center;
+  }
+
+  /* ============================================================
+     SECTION HEADERS
+  ============================================================ */
+  .section-eyebrow {
+    font-family: var(--font-head);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .section-title {
+    font-family: var(--font-head);
+    font-size: clamp(20px, 3vw, 28px);
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+  .section-desc {
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 28px;
+    font-size: 15px;
+  }
+  hr.divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 28px 0;
+  }
+
+  /* ============================================================
+     SCREEN 1 – EVIDENCE (DNA sequences)
+     TEACHER EDIT ZONE: Change DNA sequences in the JS below
+  ============================================================ */
+  .evidence-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 16px;
+  }
+  .evidence-card.highlight-card {
+    border-color: var(--accent);
+    box-shadow: var(--glow);
+  }
+  .evidence-label {
+    font-family: var(--font-head);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .dna-seq {
+    font-family: var(--font-head);
+    font-size: 18px;
+    letter-spacing: 6px;
+    color: #fff;
+    padding: 12px;
+    background: var(--surface2);
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    overflow-x: auto;
+    word-break: break-all;
+    line-height: 2;
+  }
+  .base-A { color: #f87171; }
+  .base-T { color: #60a5fa; }
+  .base-G { color: #4ade80; }
+  .base-C { color: #facc15; }
+
+  /* Family cards grid */
+  .family-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .family-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    transition: all 0.25s;
+  }
+  .family-card h3 {
+    font-family: var(--font-head);
+    font-size: 14px;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    color: #fff;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .member-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .member-name { color: var(--muted); font-size: 12px; }
+  .member-seq {
+    font-family: var(--font-head);
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--text);
+  }
+
+  /* ============================================================
+     SCREEN 2 – COMPARISON TOOL
+  ============================================================ */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .compare-btn {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    color: var(--text);
+  }
+  .compare-btn:hover { border-color: var(--accent2); }
+  .compare-btn.selected { border-color: var(--accent); background: var(--surface2); box-shadow: var(--glow); }
+  .compare-btn .cb-name { font-family: var(--font-head); font-size: 12px; letter-spacing: 1px; color: #fff; }
+  .compare-btn .cb-family { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .compare-btn .cb-seq { font-family: var(--font-head); font-size: 11px; letter-spacing: 3px; color: var(--muted); }
+
+  .compare-display {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    min-height: 140px;
+  }
+  .compare-row { margin-bottom: 14px; }
+  .compare-label {
+    font-family: var(--font-head);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .compare-seq-row {
+    font-family: var(--font-head);
+    font-size: 18px;
+    letter-spacing: 6px;
+    line-height: 2;
+  }
+  .base-match { color: var(--success); }
+  .base-mismatch { color: var(--danger); text-decoration: underline; }
+
+  .match-score {
+    font-family: var(--font-head);
+    font-size: 14px;
+    letter-spacing: 2px;
+    padding: 10px 18px;
+    border-radius: 6px;
+    display: inline-block;
+    margin-top: 10px;
+  }
+  .score-exact { background: rgba(34,197,94,0.15); color: var(--success); border: 1px solid var(--success); }
+  .score-partial { background: rgba(245,158,11,0.15); color: var(--accent2); border: 1px solid var(--accent2); }
+  .score-none { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid var(--danger); }
+
+  /* ============================================================
+     SCREEN 3 – DECISION
+  ============================================================ */
+  .family-select-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .family-select-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-align: center;
+  }
+  .family-select-card:hover { border-color: var(--accent2); transform: translateY(-3px); }
+  .family-select-card.selected { border-color: var(--accent); box-shadow: var(--glow); background: var(--surface2); }
+  .family-select-card .fsc-name { font-family: var(--font-head); font-size: 14px; color: #fff; letter-spacing: 1px; }
+  .family-select-card .fsc-detail { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .family-select-card .fsc-seq { font-family: var(--font-head); font-size: 11px; letter-spacing: 3px; color: var(--muted); margin-top: 8px; }
+
+  textarea.explanation-box {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 16px;
+    resize: vertical;
+    min-height: 120px;
+    transition: border-color 0.2s;
+  }
+  textarea.explanation-box:focus { outline: none; border-color: var(--accent); }
+
+  /* ============================================================
+     FEEDBACK PANEL
+  ============================================================ */
+  .feedback-panel {
+    border-radius: var(--radius);
+    padding: 22px 26px;
+    margin-top: 20px;
+    display: none;
+    animation: fadeIn 0.4s ease;
+  }
+  .feedback-panel.correct {
+    background: rgba(34,197,94,0.1);
+    border: 1px solid var(--success);
+  }
+  .feedback-panel.incorrect {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid var(--danger);
+  }
+  .feedback-title {
+    font-family: var(--font-head);
+    font-size: 16px;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+  }
+  .feedback-panel.correct .feedback-title { color: var(--success); }
+  .feedback-panel.incorrect .feedback-title { color: var(--danger); }
+  .feedback-panel p { line-height: 1.7; color: #cbd5e1; font-size: 14px; }
+
+  /* ============================================================
+     SCREEN 4 – CONCEPT CHECK
+  ============================================================ */
+  .mc-options { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+  .mc-option {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 15px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 14px;
+    line-height: 1.5;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .mc-option:hover { border-color: var(--accent2); }
+  .mc-option.selected { border-color: var(--accent); background: var(--surface2); }
+  .mc-option.correct-ans { border-color: var(--success); background: rgba(34,197,94,0.1); }
+  .mc-option.wrong-ans { border-color: var(--danger); background: rgba(239,68,68,0.08); }
+  .mc-letter {
+    font-family: var(--font-head);
+    font-size: 12px;
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted);
+    letter-spacing: 0;
+  }
+  .mc-option-feedback {
+    font-size: 13px;
+    margin-top: 16px;
+    padding: 14px 18px;
+    border-radius: 8px;
+    display: none;
+    animation: fadeIn 0.3s ease;
+    line-height: 1.6;
+  }
+  .mc-option-feedback.good { background: rgba(34,197,94,0.1); border: 1px solid var(--success); color: #86efac; }
+  .mc-option-feedback.bad { background: rgba(239,68,68,0.1); border: 1px solid var(--danger); color: #fca5a5; }
+
+  /* ============================================================
+     SCREEN 5 – REAL WORLD
+  ============================================================ */
+  .rw-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+  }
+  .rw-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 20px;
+    border-top: 3px solid var(--accent);
+  }
+  .rw-icon { font-size: 26px; margin-bottom: 10px; }
+  .rw-card h3 { font-family: var(--font-head); font-size: 13px; letter-spacing: 1px; color: #fff; margin-bottom: 8px; }
+  .rw-card p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  .summary-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    border-radius: var(--radius);
+    padding: 22px 26px;
+    margin-top: 20px;
+  }
+  .summary-box h3 { font-family: var(--font-head); font-size: 13px; letter-spacing: 2px; color: var(--accent2); margin-bottom: 14px; }
+  .summary-box ul { list-style: none; }
+  .summary-box ul li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    color: #cbd5e1;
+    line-height: 1.5;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .summary-box ul li:last-child { border-bottom: none; }
+  .summary-box ul li::before { content: '›'; color: var(--accent2); font-size: 16px; flex-shrink: 0; }
+
+  /* HINT BOX */
+  .hint-box {
+    background: rgba(245,158,11,0.08);
+    border: 1px solid rgba(245,158,11,0.3);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    font-size: 13px;
+    color: #fcd34d;
+    line-height: 1.6;
+    margin-top: 16px;
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+  .hint-label { font-family: var(--font-head); font-size: 10px; letter-spacing: 2px; color: var(--accent2); margin-bottom: 6px; }
+
+  /* COMPLETION */
+  .completion-banner {
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .completion-banner .big-icon { font-size: 72px; margin-bottom: 16px; }
+  .completion-banner h2 { font-family: var(--font-head); font-size: 28px; color: var(--success); letter-spacing: 1px; margin-bottom: 10px; }
+  .completion-banner p { color: var(--muted); font-size: 16px; line-height: 1.6; max-width: 500px; margin: 0 auto; }
+
+  /* TOOLTIP / INFO LABEL */
+  .info-tag {
+    display: inline-block;
+    font-family: var(--font-head);
+    font-size: 10px;
+    letter-spacing: 1px;
+    background: rgba(0,212,255,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 4px;
+    padding: 2px 8px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    .detail-grid { grid-template-columns: 1fr; }
+    .dna-seq { font-size: 14px; letter-spacing: 3px; }
+    .compare-seq-row { font-size: 14px; letter-spacing: 3px; }
+    .family-grid, .family-select-grid, .compare-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     PROGRESS BAR
+============================================================ -->
+<div id="progress-bar">
+  <span class="prog-step" id="ps1">01 BRIEFING</span>
+  <div class="prog-divider"></div>
+  <span class="prog-step" id="ps2">02 EVIDENCE</span>
+  <div class="prog-divider"></div>
+  <span class="prog-step" id="ps3">03 COMPARE</span>
+  <div class="prog-divider"></div>
+  <span class="prog-step" id="ps4">04 VERDICT</span>
+  <div class="prog-divider"></div>
+  <span class="prog-step" id="ps5">05 CONCEPT</span>
+  <div class="prog-divider"></div>
+  <span class="prog-step" id="ps6">06 REAL WORLD</span>
+</div>
+
+<!-- ============================================================
+     SCREEN 0: INTRO
+============================================================ -->
+<div id="screen-intro" class="screen active">
+  <div class="case-badge">⬤ ACTIVE CASE FILE — RESTRICTED ACCESS</div>
+  <h1 class="main-title">COLD CASE:<br><span>mtDNA Analysis</span></h1>
+  <p class="subtitle">Forensic Identification of Unknown Human Remains</p>
+
+  <div class="case-file">
+    <div class="case-file-header">🔍 CASE BRIEFING — FILE #FC-2024-0047</div>
+    <p>Construction workers in a remote area have uncovered partial human skeletal remains. The bones show signs of having been buried for <strong>15–20 years</strong>. Standard fingerprinting and visual identification are impossible.</p>
+    <p>Nuclear DNA is heavily degraded — intact cell nuclei could not be recovered. However, forensic specialists have successfully extracted <strong>mitochondrial DNA (mtDNA)</strong> from the bone samples.</p>
+    <p>Three families have reported missing relatives from the area. Your task as a forensic analyst is to match the remains to the correct family using mtDNA evidence.</p>
+    <div class="detail-grid">
+      <div class="detail-item">
+        <div class="detail-label">CASE TYPE</div>
+        <div class="detail-value">Unidentified Remains</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">SAMPLE TYPE</div>
+        <div class="detail-value">Bone Fragment (Femur)</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">DNA METHOD</div>
+        <div class="detail-value">Mitochondrial DNA Sequencing</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">STATUS</div>
+        <div class="detail-value" style="color:var(--danger)">Awaiting Identification</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" onclick="goTo('screen-evidence')">▶ START INVESTIGATION</button>
+</div>
+
+<!-- ============================================================
+     SCREEN 1: EVIDENCE
+============================================================ -->
+<div id="screen-evidence" class="screen">
+  <div class="section-eyebrow">STEP 01 — EVIDENCE REVIEW</div>
+  <h2 class="section-title">Examine the DNA Evidence</h2>
+  <p class="section-desc">Below is the mtDNA sequence recovered from the unidentified remains, followed by sequences from each family. Study these carefully before proceeding to the comparison tool.</p>
+
+  <!-- UNKNOWN REMAINS SEQUENCE -->
+  <div class="evidence-card highlight-card">
+    <div class="evidence-label">⬛ UNKNOWN REMAINS — Sample #FC-047</div>
+    <div id="unknown-seq-display" class="dna-seq"></div>
+    <div style="margin-top:10px; font-size:12px; color:var(--muted);">
+      Sequence extracted from bone fragment. Length: <span id="seq-length">—</span> base pairs.
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <div class="section-eyebrow">FAMILY PROFILES</div>
+  <p style="color:var(--muted); font-size:14px; margin-bottom:16px;">mtDNA sequences are shown for maternal-line relatives in each family. Remember: mtDNA is <strong style="color:var(--accent)">inherited only through the mother</strong>.</p>
+
+  <div class="family-grid" id="family-evidence-grid"></div>
+
+  <!-- INFO BOX -->
+  <div style="background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:16px 20px; margin-top:20px; font-size:13px; color:#94a3b8; line-height:1.6;">
+    <strong style="color:var(--accent); font-family:var(--font-head); letter-spacing:1px;">WHY mtDNA?</strong><br>
+    Each human cell contains <em>thousands</em> of mitochondria, each with its own DNA copy. This makes mtDNA far more recoverable from degraded or ancient samples than nuclear DNA. Crucially, mtDNA passes <strong>unchanged from mother to all her children</strong> — both sons and daughters receive it identically. However, only daughters pass it on to the next generation; a son's children inherit their <em>mother's</em> mtDNA instead. This makes mtDNA ideal for tracing maternal family lines.
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-secondary" onclick="goTo('screen-intro')">← BACK</button>
+    <button class="btn btn-primary" onclick="goTo('screen-compare')">NEXT: COMPARE SEQUENCES →</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN 2: COMPARISON TOOL
+============================================================ -->
+<div id="screen-compare" class="screen">
+  <div class="section-eyebrow">STEP 02 — COMPARISON TOOL</div>
+  <h2 class="section-title">Side-by-Side Sequence Comparison</h2>
+  <p class="section-desc">Select any family member below to compare their mtDNA to the remains. <span style="color:var(--success)">Green = matching base</span>, <span style="color:var(--danger)">Red = mismatch</span>.</p>
+
+  <div class="compare-grid" id="compare-buttons"></div>
+
+  <div class="compare-display" id="compare-display">
+    <div style="text-align:center; color:var(--muted); font-family:var(--font-head); font-size:12px; letter-spacing:2px; padding:20px 0;">
+      SELECT A FAMILY MEMBER ABOVE TO BEGIN COMPARISON
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-warn" onclick="toggleHint('hint-compare')">💡 HINT</button>
+    <div style="flex:1"></div>
+    <button class="btn btn-secondary" onclick="goTo('screen-evidence')">← BACK</button>
+    <button class="btn btn-primary" onclick="goTo('screen-verdict')">NEXT: SUBMIT VERDICT →</button>
+  </div>
+  <div class="hint-box" id="hint-compare">
+    <div class="hint-label">HINT</div>
+    Look for the family where <strong>every member's sequence is identical to the remains</strong>. Remember: sons and daughters <em>both</em> receive their mother's mtDNA — brothers and sisters from the same mother share the same sequence! Sons just don't pass it on to their own children.
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN 3: VERDICT / DECISION
+============================================================ -->
+<div id="screen-verdict" class="screen">
+  <div class="section-eyebrow">STEP 03 — ANALYST VERDICT</div>
+  <h2 class="section-title">Submit Your Identification</h2>
+  <p class="section-desc">Based on your evidence analysis, select the family you believe the remains belong to. Then write a brief scientific explanation for your decision.</p>
+
+  <div class="family-select-grid" id="family-select-grid"></div>
+
+  <label style="font-family:var(--font-head); font-size:11px; letter-spacing:2px; color:var(--muted); display:block; margin-bottom:8px;">
+    YOUR EXPLANATION <span class="info-tag">Required</span>
+  </label>
+  <textarea class="explanation-box" id="explanation-box" placeholder="Explain why you chose this family. Reference the DNA evidence — which sequences matched, and why that proves maternal relationship..."></textarea>
+
+  <div class="btn-row">
+    <button class="btn btn-warn" onclick="toggleHint('hint-verdict')">💡 HINT</button>
+    <div style="flex:1"></div>
+    <button class="btn btn-secondary" onclick="goTo('screen-compare')">← BACK</button>
+    <button class="btn btn-success" onclick="submitVerdict()">SUBMIT VERDICT ✓</button>
+  </div>
+  <div class="hint-box" id="hint-verdict">
+    <div class="hint-label">HINT</div>
+    The correct family will have <strong>all maternal-line members sharing the exact same sequence</strong> as the remains. Sons and daughters both inherit their mother's mtDNA identically — the difference is that sons cannot pass it on to their children. So look for a family where every member (sons included) shares the same sequence.
+  </div>
+
+  <div class="feedback-panel" id="verdict-feedback"></div>
+</div>
+
+<!-- ============================================================
+     SCREEN 4: CONCEPT CHECK
+============================================================ -->
+<div id="screen-concept" class="screen">
+  <div class="section-eyebrow">STEP 04 — CONCEPT CHECK</div>
+  <h2 class="section-title">Test Your Understanding</h2>
+  <p class="section-desc">Answer the following question to demonstrate your understanding of why mtDNA was used in this case.</p>
+
+  <div class="evidence-card">
+    <div class="evidence-label">❓ QUESTION</div>
+    <p style="font-size:16px; color:#fff; line-height:1.6;">
+      Why would <strong>nuclear DNA</strong> NOT be useful for identifying these remains?
+    </p>
+  </div>
+
+  <!-- ============================================================
+       TEACHER EDIT ZONE: Change MC options and correct answer index (0-based)
+       correctMCIndex = 2  means option C (index 2) is correct
+  ============================================================ -->
+  <div class="mc-options" id="mc-options"></div>
+  <div class="mc-option-feedback" id="mc-feedback"></div>
+
+  <div class="btn-row">
+    <div style="flex:1"></div>
+    <button class="btn btn-secondary" onclick="goTo('screen-verdict')">← BACK</button>
+    <button class="btn btn-primary" id="btn-to-realworld" style="display:none;" onclick="goTo('screen-realworld')">NEXT: REAL WORLD →</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN 5: REAL WORLD CONNECTION
+============================================================ -->
+<div id="screen-realworld" class="screen">
+  <div class="section-eyebrow">STEP 05 — REAL WORLD CONNECTION</div>
+  <h2 class="section-title">mtDNA in Forensic Science</h2>
+  <p class="section-desc">The technique you just used is applied in real forensic investigations around the world. Here's how:</p>
+
+  <div class="rw-grid">
+    <div class="rw-card">
+      <div class="rw-icon">🕵️</div>
+      <h3>MISSING PERSONS</h3>
+      <p>Law enforcement agencies use mtDNA to identify skeletal remains found years or decades after disappearances. Maternal relatives — even grandchildren — can provide reference samples.</p>
+    </div>
+    <div class="rw-card">
+      <div class="rw-icon">✈️</div>
+      <h3>DISASTER VICTIM ID</h3>
+      <p>After mass disasters (plane crashes, earthquakes), bodies are often too damaged for fingerprints or dental records. mtDNA allows rapid identification from small tissue fragments.</p>
+    </div>
+    <div class="rw-card">
+      <div class="rw-icon">⚔️</div>
+      <h3>HISTORICAL REMAINS</h3>
+      <p>Researchers used mtDNA to confirm the identity of Russian Tsar Nicholas II's family remains in the 1990s, and to identify ancient Viking and Egyptian remains.</p>
+    </div>
+    <div class="rw-card">
+      <div class="rw-icon">🧬</div>
+      <h3>HUMAN ANCESTRY</h3>
+      <p>Population geneticists trace ancient human migrations using mtDNA lineages (called haplogroups), mapping how modern humans spread from Africa across the globe.</p>
+    </div>
+  </div>
+
+  <div class="summary-box">
+    <h3>KEY TAKEAWAYS FROM THIS INVESTIGATION</h3>
+    <ul>
+      <li>mtDNA is inherited from the mother by <strong>all children</strong> — both sons and daughters receive identical copies.</li>
+      <li>Sons carry their mother's mtDNA but do <strong>not</strong> pass it to their own children — their children inherit the mother's mtDNA instead.</li>
+      <li>mtDNA is present in thousands of copies per cell, making it recoverable from degraded remains.</li>
+      <li>Nuclear DNA requires intact cell nuclei and degrades rapidly in environmental conditions.</li>
+      <li>Forensic analysts compare mtDNA sequences to identify unknown remains via maternal relatives.</li>
+      <li>Even distant maternal relatives (cousins, nieces) can provide valid reference samples.</li>
+    </ul>
+  </div>
+
+  <div class="btn-row" style="justify-content:center;">
+    <button class="btn btn-secondary" onclick="goTo('screen-concept')">← BACK</button>
+    <button class="btn btn-primary" onclick="goTo('screen-complete')">COMPLETE INVESTIGATION →</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN 6: COMPLETION
+============================================================ -->
+<div id="screen-complete" class="screen">
+  <div class="completion-banner">
+    <div class="big-icon">🏆</div>
+    <h2>INVESTIGATION COMPLETE</h2>
+    <p>You've successfully identified the remains using mitochondrial DNA analysis — just like a real forensic scientist.</p>
+  </div>
+
+  <div class="summary-box" style="border-left-color:var(--success)">
+    <h3 style="color:var(--success)">YOUR ACHIEVEMENT</h3>
+    <ul>
+      <li>Reviewed and interpreted mtDNA sequence evidence from degraded remains</li>
+      <li>Used a sequence comparison tool to identify maternal lineage matches</li>
+      <li>Submitted a reasoned forensic verdict with scientific justification</li>
+      <li>Explained why nuclear DNA was not viable in this case</li>
+      <li>Connected forensic techniques to real-world applications</li>
+    </ul>
+  </div>
+
+  <div style="text-align:center; margin-top:36px;">
+    <button class="btn btn-primary" onclick="restartSimulation()">↺ RESTART INVESTIGATION</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     JAVASCRIPT
+     TEACHER EDIT ZONE — Scroll to see clearly labeled sections
+============================================================ -->
+<script>
+/* ============================================================
+   DATA CONFIGURATION
+   TEACHER: Edit sequences, family names, and correct answer here
+============================================================ */
+
+// ---- Unknown remains sequence ----
+// TEACHER: You can change this to any 18-character sequence made of A, T, G, C
+const UNKNOWN_SEQUENCE = "ATGCCTAGTACGATCCTA";
+
+// ---- Correct answer ----
+// TEACHER: Set this to the NAME of the correct family (must match a family name below exactly)
+const CORRECT_FAMILY = "Rivera Family";
+
+// ---- Family data ----
+// TEACHER: Edit family names, member names, and sequences below.
+// All members in the CORRECT family should share the SAME sequence as UNKNOWN_SEQUENCE.
+// Other families should have different sequences (to be clearly wrong).
+// Role examples: "Mother", "Daughter", "Son", "Maternal Aunt", "Maternal Grandmother"
+const FAMILIES = [
+  {
+    name: "Rivera Family",
+    color: "#00d4ff",
+    description: "Missing daughter reported 2019",
+    members: [
+      // All members share the SAME sequence — they all inherited it from Elena (the mother).
+      // Sons receive their mother's mtDNA but do NOT pass it to their children.
+      { name: "Elena Rivera (Mother)",           seq: "ATGCCTAGTACGATCCTA" },
+      { name: "Sofia Rivera (Daughter)",         seq: "ATGCCTAGTACGATCCTA" },
+      { name: "Marco Rivera (Son)",              seq: "ATGCCTAGTACGATCCTA" },
+      { name: "Lucia Torres (Maternal Aunt)",    seq: "ATGCCTAGTACGATCCTA" },
+    ]
+  },
+  {
+    name: "Chen Family",
+    color: "#f59e0b",
+    description: "Missing son reported 2018",
+    members: [
+      // Clearly different sequence — 6 bases differ from Rivera/remains
+      { name: "Wei Chen (Mother)",               seq: "TCGATCAGTGCTAGTCAG" },
+      { name: "Jun Chen (Son)",                  seq: "TCGATCAGTGCTAGTCAG" },
+      { name: "Mei Chen (Daughter)",             seq: "TCGATCAGTGCTAGTCAG" },
+      { name: "Hua Lin (Maternal Grandmother)",  seq: "TCGATCAGTGCTAGTCAG" },
+    ]
+  },
+  {
+    name: "Okafor Family",
+    color: "#a78bfa",
+    description: "Missing relative reported 2020",
+    members: [
+      // Also clearly different — 7+ bases differ from Rivera/remains
+      { name: "Amara Okafor (Mother)",           seq: "GCTAAGCTAGTCCGATAG" },
+      { name: "Kofi Okafor (Son)",               seq: "GCTAAGCTAGTCCGATAG" },
+      { name: "Nkechi Okafor (Daughter)",        seq: "GCTAAGCTAGTCCGATAG" },
+      { name: "Zara Mensah (Maternal Cousin)",   seq: "GCTAAGCTAGTCCGATAG" },
+    ]
+  }
+];
+
+// ---- Concept check question ----
+// TEACHER: Edit question options here. Set correctMCIndex to the index (0=A, 1=B, 2=C, 3=D) of the correct answer.
+const MC_OPTIONS = [
+  {
+    letter: "A",
+    text: "Nuclear DNA is only found in blood, not in bones.",
+    feedback: "Not quite. Nuclear DNA is found in most cells, including bone cells. The issue is degradation, not location."
+  },
+  {
+    letter: "B",
+    text: "Nuclear DNA requires a living donor to be useful in forensics.",
+    feedback: "Incorrect. Nuclear DNA can be used from deceased individuals — the problem here is that it has degraded over time."
+  },
+  {
+    letter: "C",
+    text: "Nuclear DNA degrades rapidly in buried remains, and without intact cell nuclei, it cannot be recovered — while mtDNA survives because each cell contains thousands of copies.",
+    feedback: "✓ Exactly right! Nuclear DNA is housed in a single nucleus per cell and breaks down quickly. mtDNA's abundance (thousands of copies per cell) means some copies survive even heavy degradation."
+  },
+  {
+    letter: "D",
+    text: "Nuclear DNA cannot show family relationships.",
+    feedback: "Incorrect. Nuclear DNA can absolutely show family relationships — in fact, it is more specific than mtDNA. The problem is that it could not be recovered from these degraded remains."
+  }
+];
+const CORRECT_MC_INDEX = 2; // 0 = A, 1 = B, 2 = C, 3 = D
+
+/* ============================================================
+   STATE
+============================================================ */
+let selectedCompare = null;
+let selectedFamily  = null;
+let verdictSubmitted = false;
+let mcAnswered = false;
+
+/* ============================================================
+   SCREEN NAVIGATION
+============================================================ */
+const SCREEN_ORDER = [
+  'screen-intro',
+  'screen-evidence',
+  'screen-compare',
+  'screen-verdict',
+  'screen-concept',
+  'screen-realworld',
+  'screen-complete'
+];
+const PROGRESS_STEPS = [null, 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'ps6'];
+
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  updateProgress(id);
+}
+
+function updateProgress(id) {
+  const bar = document.getElementById('progress-bar');
+  if (id === 'screen-intro' || id === 'screen-complete') {
+    bar.style.display = 'none';
+    return;
+  }
+  bar.style.display = 'flex';
+  const idx = SCREEN_ORDER.indexOf(id);
+  PROGRESS_STEPS.forEach((ps, i) => {
+    if (!ps) return;
+    const el = document.getElementById(ps);
+    el.classList.remove('active','done');
+    if (i === idx) el.classList.add('active');
+    else if (i < idx) el.classList.add('done');
+  });
+}
+
+/* ============================================================
+   COLOR A DNA SEQUENCE STRING
+============================================================ */
+function colorSeq(seq) {
+  return seq.split('').map(b => `<span class="base-${b}">${b}</span>`).join('');
+}
+
+/* ============================================================
+   COMPARE TWO SEQUENCES: returns colored HTML
+============================================================ */
+function compareSeqs(unknownSeq, memberSeq) {
+  let html = '';
+  let matches = 0;
+  const len = Math.max(unknownSeq.length, memberSeq.length);
+  for (let i = 0; i < len; i++) {
+    const u = unknownSeq[i] || '-';
+    const m = memberSeq[i] || '-';
+    if (u === m) {
+      html += `<span class="base-match">${m}</span>`;
+      matches++;
+    } else {
+      html += `<span class="base-mismatch">${m}</span>`;
+    }
+  }
+  return { html, matches, total: len };
+}
+
+/* ============================================================
+   BUILD EVIDENCE SCREEN
+============================================================ */
+function buildEvidenceScreen() {
+  // Unknown sequence
+  document.getElementById('unknown-seq-display').innerHTML = colorSeq(UNKNOWN_SEQUENCE);
+  document.getElementById('seq-length').textContent = UNKNOWN_SEQUENCE.length;
+
+  // Family evidence grid
+  const grid = document.getElementById('family-evidence-grid');
+  FAMILIES.forEach(family => {
+    const card = document.createElement('div');
+    card.className = 'family-card';
+    card.style.borderTopColor = family.color;
+    card.style.borderTopWidth = '3px';
+    card.style.borderTopStyle = 'solid';
+    let membersHTML = family.members.map(m =>
+      `<div class="member-row">
+        <span class="member-name">${m.name}</span>
+        <span class="member-seq">${m.seq}</span>
+      </div>`
+    ).join('');
+    card.innerHTML = `
+      <h3 style="color:${family.color}">${family.name}</h3>
+      <div style="font-size:11px; color:var(--muted); margin-bottom:10px;">${family.description}</div>
+      ${membersHTML}
+    `;
+    grid.appendChild(card);
+  });
+}
+
+/* ============================================================
+   BUILD COMPARISON SCREEN
+============================================================ */
+function buildCompareScreen() {
+  const container = document.getElementById('compare-buttons');
+  FAMILIES.forEach((family, fi) => {
+    family.members.forEach((member, mi) => {
+      const btn = document.createElement('button');
+      btn.className = 'compare-btn';
+      btn.innerHTML = `
+        <div class="cb-family">${family.name}</div>
+        <div class="cb-name">${member.name}</div>
+        <div class="cb-seq">${member.seq}</div>
+      `;
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.compare-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        showComparison(member, family.color);
+      });
+      container.appendChild(btn);
+    });
+  });
+}
+
+function showComparison(member, color) {
+  const { html, matches, total } = compareSeqs(UNKNOWN_SEQUENCE, member.seq);
+  const pct = Math.round((matches / total) * 100);
+  let scoreClass = pct === 100 ? 'score-exact' : (pct >= 80 ? 'score-partial' : 'score-none');
+  let scoreLabel = pct === 100 ? '✓ EXACT MATCH' : `${pct}% MATCH — ${total - matches} MISMATCH(ES)`;
+
+  document.getElementById('compare-display').innerHTML = `
+    <div class="compare-row">
+      <div class="compare-label">UNKNOWN REMAINS — Sample #FC-047</div>
+      <div class="compare-seq-row">${colorSeq(UNKNOWN_SEQUENCE)}</div>
+    </div>
+    <div class="compare-row">
+      <div class="compare-label">${member.name.toUpperCase()}</div>
+      <div class="compare-seq-row">${html}</div>
+    </div>
+    <div style="margin-top:6px; font-size:12px; color:var(--muted);">
+      Green = matching base pair &nbsp;|&nbsp; Red = mismatch
+    </div>
+    <div class="match-score ${scoreClass}">${scoreLabel}</div>
+  `;
+}
+
+/* ============================================================
+   BUILD VERDICT SCREEN
+============================================================ */
+function buildVerdictScreen() {
+  const grid = document.getElementById('family-select-grid');
+  FAMILIES.forEach(family => {
+    const card = document.createElement('div');
+    card.className = 'family-select-card';
+    const matSeq = family.members[0].seq;
+    card.innerHTML = `
+      <div class="fsc-name" style="color:${family.color}">${family.name}</div>
+      <div class="fsc-detail">${family.description}</div>
+      <div class="fsc-seq">${matSeq}</div>
+    `;
+    card.addEventListener('click', () => {
+      if (verdictSubmitted) return;
+      document.querySelectorAll('.family-select-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedFamily = family.name;
+    });
+    grid.appendChild(card);
+  });
+}
+
+/* ============================================================
+   SUBMIT VERDICT
+============================================================ */
+function submitVerdict() {
+  if (!selectedFamily) {
+    alert('Please select a family first!');
+    return;
+  }
+  const explanation = document.getElementById('explanation-box').value.trim();
+  if (explanation.length < 20) {
+    alert('Please write a brief explanation (at least a sentence or two) before submitting.');
+    return;
+  }
+
+  verdictSubmitted = true;
+  const isCorrect = (selectedFamily === CORRECT_FAMILY);
+  const panel = document.getElementById('verdict-feedback');
+  panel.style.display = 'block';
+
+  // Find correct family and wrong families for feedback
+  const correctFam = FAMILIES.find(f => f.name === CORRECT_FAMILY);
+  const wrongFams  = FAMILIES.filter(f => f.name !== CORRECT_FAMILY).map(f => f.name).join(' and ');
+
+  if (isCorrect) {
+    panel.className = 'feedback-panel correct';
+    panel.innerHTML = `
+      <div class="feedback-title">✓ CORRECT IDENTIFICATION</div>
+      <p>Excellent work, analyst. The remains have been matched to the <strong>${CORRECT_FAMILY}</strong>.</p>
+      <p style="margin-top:10px;"><strong>Why this is correct:</strong> All maternal-line members of the ${CORRECT_FAMILY} share the sequence <strong style="font-family:var(--font-head); color:var(--success);">${UNKNOWN_SEQUENCE}</strong> — identical to the remains. This is expected because mtDNA is inherited unchanged from mother to all children. The match across multiple family members is strong evidence of maternal lineage.</p>
+      <p style="margin-top:10px;"><strong>Why not ${wrongFams}?</strong> Their maternal mtDNA sequences differ at one or more base positions — ruling out any maternal relationship to the remains.</p>
+    `;
+  } else {
+    panel.className = 'feedback-panel incorrect';
+    panel.innerHTML = `
+      <div class="feedback-title">✗ INCORRECT IDENTIFICATION</div>
+      <p>Not quite. Review your comparison data again.</p>
+      <p style="margin-top:10px;">The remains' sequence is <strong style="font-family:var(--font-head); color:var(--danger);">${UNKNOWN_SEQUENCE}</strong>. Go back to the comparison tool and check which family's maternal-line members share <em>every single base pair</em> with this sequence. Even a single mismatch rules out a maternal relationship.</p>
+      <p style="margin-top:10px;">Hint: The <strong>${CORRECT_FAMILY}</strong> is the correct match. Their maternal sequence is a perfect match to the remains.</p>
+    `;
+  }
+
+  // Scroll to feedback and show Next button after a delay
+  setTimeout(() => {
+    panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Add proceed button
+    const procBtn = document.createElement('div');
+    procBtn.style.marginTop = '16px';
+    procBtn.innerHTML = `<button class="btn btn-primary" onclick="goTo('screen-concept')">NEXT: CONCEPT CHECK →</button>`;
+    panel.appendChild(procBtn);
+  }, 400);
+}
+
+/* ============================================================
+   BUILD CONCEPT CHECK SCREEN
+============================================================ */
+function buildConceptScreen() {
+  const container = document.getElementById('mc-options');
+  MC_OPTIONS.forEach((opt, idx) => {
+    const div = document.createElement('div');
+    div.className = 'mc-option';
+    div.innerHTML = `<span class="mc-letter">${opt.letter}</span><span>${opt.text}</span>`;
+    div.addEventListener('click', () => {
+      if (mcAnswered) return;
+      mcAnswered = true;
+      document.querySelectorAll('.mc-option').forEach(o => o.classList.remove('selected'));
+      div.classList.add('selected');
+
+      const feedbackEl = document.getElementById('mc-feedback');
+      feedbackEl.style.display = 'block';
+
+      if (idx === CORRECT_MC_INDEX) {
+        div.classList.add('correct-ans');
+        feedbackEl.className = 'mc-option-feedback good';
+        feedbackEl.innerHTML = `<strong>✓ Correct!</strong><br>${opt.feedback}`;
+      } else {
+        div.classList.add('wrong-ans');
+        // Also highlight the correct answer
+        container.children[CORRECT_MC_INDEX].classList.add('correct-ans');
+        feedbackEl.className = 'mc-option-feedback bad';
+        feedbackEl.innerHTML = `<strong>✗ Not quite.</strong> ${opt.feedback}<br><br>The correct answer is <strong>${MC_OPTIONS[CORRECT_MC_INDEX].letter}</strong>: ${MC_OPTIONS[CORRECT_MC_INDEX].feedback}`;
+      }
+
+      document.getElementById('btn-to-realworld').style.display = 'inline-block';
+      setTimeout(() => {
+        document.getElementById('btn-to-realworld').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 300);
+    });
+    container.appendChild(div);
+  });
+}
+
+/* ============================================================
+   HINT TOGGLE
+============================================================ */
+function toggleHint(id) {
+  const el = document.getElementById(id);
+  el.style.display = el.style.display === 'block' ? 'none' : 'block';
+}
+
+/* ============================================================
+   RESTART
+============================================================ */
+function restartSimulation() {
+  selectedCompare  = null;
+  selectedFamily   = null;
+  verdictSubmitted = false;
+  mcAnswered       = false;
+
+  // Clear dynamic content
+  document.getElementById('family-evidence-grid').innerHTML = '';
+  document.getElementById('compare-buttons').innerHTML = '';
+  document.getElementById('family-select-grid').innerHTML = '';
+  document.getElementById('mc-options').innerHTML = '';
+  document.getElementById('mc-feedback').style.display = 'none';
+  document.getElementById('mc-feedback').className = 'mc-option-feedback';
+  document.getElementById('verdict-feedback').style.display = 'none';
+  document.getElementById('explanation-box').value = '';
+  document.getElementById('btn-to-realworld').style.display = 'none';
+  document.getElementById('compare-display').innerHTML =
+    '<div style="text-align:center; color:var(--muted); font-family:var(--font-head); font-size:12px; letter-spacing:2px; padding:20px 0;">SELECT A FAMILY MEMBER ABOVE TO BEGIN COMPARISON</div>';
+
+  // Rebuild
+  buildEvidenceScreen();
+  buildCompareScreen();
+  buildVerdictScreen();
+  buildConceptScreen();
+
+  goTo('screen-intro');
+}
+
+/* ============================================================
+   INIT
+============================================================ */
+buildEvidenceScreen();
+buildCompareScreen();
+buildVerdictScreen();
+buildConceptScreen();
+</script>
+</body>
+</html>
